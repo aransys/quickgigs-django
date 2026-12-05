@@ -3,7 +3,8 @@
 # Container entrypoint for QuickGigs.
 #
 # Modes:
-#   web       — production: collectstatic, migrate, gunicorn (default)
+#   web       — production: migrate, gunicorn (default).
+#               Static files are collected when the Docker image is built.
 #   web-dev   — development: migrate, runserver with autoreload
 #   migrate   — run migrations and exit
 #   manage    — pass remaining args to manage.py
@@ -19,19 +20,13 @@ run_migrations() {
   python manage.py migrate --noinput
 }
 
-collect_static() {
-  echo "→ Collecting static files…"
-  python manage.py collectstatic --noinput --clear
-}
-
 case "$cmd" in
   web)
-    collect_static
     run_migrations
     echo "→ Starting gunicorn on :${PORT:-8000}…"
     exec gunicorn quickgigs_project.wsgi:application \
       --bind "0.0.0.0:${PORT:-8000}" \
-      --workers "${GUNICORN_WORKERS:-3}" \
+      --workers "${GUNICORN_WORKERS:-2}" \
       --timeout "${GUNICORN_TIMEOUT:-60}" \
       --access-logfile - \
       --error-logfile -

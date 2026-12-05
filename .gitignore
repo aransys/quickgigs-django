@@ -59,6 +59,9 @@ env/
 **/.DS_Store
 Thumbs.db
 
+# Tailwind standalone CLI (downloaded by `make assets`)
+.bin/
+
 # Node (Tailwind build)
 node_modules/
 package-lock.json
