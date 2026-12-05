@@ -134,15 +134,12 @@ USE_I18N = True
 USE_TZ = True
 
 # ---------------------------------------------------------------------------
-# Static / media
+# Static files
 # ---------------------------------------------------------------------------
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
-
-MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
 
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
@@ -193,6 +190,9 @@ FEATURED_GIG_PRICE = Decimal(env.str("FEATURED_GIG_PRICE", default="9.99"))
 STRIPE_CURRENCY = "gbp"
 PAYMENTS_ENABLED = bool(STRIPE_SECRET_KEY and STRIPE_PUBLISHABLE_KEY)
 
+# Show demo credentials (from `manage.py seed_demo`) on the login page.
+SHOW_DEMO_LOGINS = env.bool("SHOW_DEMO_LOGINS", default=False)
+
 # ---------------------------------------------------------------------------
 # Logging
 # ---------------------------------------------------------------------------
@@ -230,3 +230,8 @@ if "test" in sys.argv or "pytest" in sys.modules:
         "NAME": ":memory:",
     }
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+    # No collectstatic in tests: skip the manifest and don't scan STATIC_ROOT.
+    STORAGES["staticfiles"] = {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    }
+    WHITENOISE_AUTOREFRESH = True

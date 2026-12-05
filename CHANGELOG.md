@@ -1,9 +1,45 @@
 # Changelog
 
+## 2.1.0 — Fixes, speed and host independence
+
+### Fixed
+
+- Featured gigs now really last 30 days: `featured_until` is set when Stripe
+  confirms payment, and expired featuring is cleared when listings load.
+- Featured price is a `Decimal` and converted to pence exactly (a float price
+  of 19.99 used to charge 1998p).
+- Roles are enforced on the server: only employers can post gigs and only
+  freelancers can apply. Users without a role are asked to choose one.
+- Employers can no longer mark applications as withdrawn or change
+  applications the freelancer withdrew.
+- Gigs past their deadline are hidden from listings and closed to applications.
+- Pagination keeps searches containing `&` or `#`.
+- `.env.example` named a settings module that doesn't exist.
+
+### Changed
+
+- Tailwind is compiled ahead of time (standalone CLI, `make css`) instead of
+  in the browser by the Play CDN. Alpine.js and the Inter font are
+  self-hosted. HTMX, which was loaded but unused, is gone.
+- Docker image collects static files at build time; start-up only migrates.
+  Default Gunicorn workers lowered to 2 for small instances.
+- Stripe errors use `stripe.StripeError` (the `stripe.error` module is
+  deprecated).
+
+### Added
+
+- `seed_demo` management command and optional `SHOW_DEMO_LOGINS` hint on the
+  login page.
+
+### Removed
+
+- Render Blueprint (`render.yaml`) and Render-specific docs. Deployment notes
+  are now host-neutral.
+- Unused `MEDIA_*` settings and placeholder contact email.
+
 ## 2.0.0 — Complete overhaul
 
-Full rewrite of the structure, security posture, and UI. Live at
-<https://quickgigs-tblp.onrender.com>.
+Full rewrite of the structure, security posture, and UI.
 
 ### Removed
 

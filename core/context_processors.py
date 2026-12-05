@@ -18,4 +18,5 @@ def site_meta(request):
         "PAYMENTS_ENABLED": getattr(settings, "PAYMENTS_ENABLED", False),
         "FEATURED_GIG_PRICE": getattr(settings, "FEATURED_GIG_PRICE", 0),
         "STRIPE_PUBLISHABLE_KEY": getattr(settings, "STRIPE_PUBLISHABLE_KEY", ""),
+        "SHOW_DEMO_LOGINS": getattr(settings, "SHOW_DEMO_LOGINS", False),
     }
