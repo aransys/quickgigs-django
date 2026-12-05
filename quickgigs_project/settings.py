@@ -41,7 +41,15 @@ if env_file.exists():
 
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-insecure-change-me")
 DEBUG = env("DJANGO_DEBUG")
-ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
+
+# Vercel sets these (without https://) on every deployment, so the production
+# and preview URLs work without being listed in DJANGO_ALLOWED_HOSTS.
+VERCEL_HOSTS = [
+    host
+    for name in ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL", "VERCEL_URL")
+    if (host := env.str(name, default=""))
+]
+ALLOWED_HOSTS = [*env("DJANGO_ALLOWED_HOSTS"), *VERCEL_HOSTS]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -70,8 +78,9 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "quickgigs_project.urls"
+# Hosts that look for ASGI_APPLICATION (e.g. Vercel) prefer it over WSGI;
+# the app is fully synchronous, so only WSGI is declared.
 WSGI_APPLICATION = "quickgigs_project.wsgi.application"
-ASGI_APPLICATION = "quickgigs_project.asgi.application"
 
 TEMPLATES = [
     {
@@ -179,7 +188,10 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     CSRF_COOKIE_HTTPONLY = True
     CSRF_COOKIE_SAMESITE = "Lax"
-    CSRF_TRUSTED_ORIGINS = env("DJANGO_CSRF_TRUSTED_ORIGINS")
+    CSRF_TRUSTED_ORIGINS = [
+        *env("DJANGO_CSRF_TRUSTED_ORIGINS"),
+        *(f"https://{host}" for host in VERCEL_HOSTS),
+    ]
 
     X_FRAME_OPTIONS = "DENY"
 

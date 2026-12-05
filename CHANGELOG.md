@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.2.0 — Vercel
+
+### Added
+
+- Deploys to Vercel with no config file. Vercel's deployment URLs are added
+  to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` automatically.
+- `.python-version` (3.12) and `.vercelignore`.
+- Runtime dependencies are also listed in `pyproject.toml`; a test keeps
+  them identical to `requirements.txt`.
+
+### Changed
+
+- Dropped `ASGI_APPLICATION`: the app is synchronous and hosts that see it
+  would choose ASGI over WSGI. Minimum Python is now 3.12.
+
 ## 2.1.0 — Fixes, speed and host independence
 
 ### Fixed

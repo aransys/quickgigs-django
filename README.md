@@ -139,24 +139,28 @@ make css-watch   # rebuild on every save while developing
 ## Deploying
 
 The app needs a Python web process and a database. Anything that sets the
-environment variables above will do. Two free options:
+environment variables above will do. Free options:
 
-**Container host + hosted Postgres** (e.g. Koyeb + Neon):
+**Vercel + Neon** (the live demo):
 
-1. Create a free Postgres database (e.g. on Neon) and copy its connection
-   string.
-2. On the container host, deploy this repo using the `Dockerfile`. Static
-   files are collected at build time; migrations run on start-up.
-3. Set `DATABASE_URL`, `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`,
-   `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`,
-   `DJANGO_SECURE_SSL_REDIRECT=True` and (optionally) the `STRIPE_*` keys.
-4. Load demo data once from your machine:
-   `DATABASE_URL="postgres://…" python manage.py seed_demo`.
+1. Create a Postgres database on Neon. Run migrations and load demo data
+   from your machine with the direct (non-pooled) connection string:
+   `DATABASE_URL="postgres://…" python manage.py migrate` then `seed_demo`.
+   Vercel does not run migrations, so repeat `migrate` whenever a release
+   adds one.
+2. Import the repo in Vercel. It detects Django from `manage.py`, installs
+   the pinned dependencies, runs `collectstatic` and serves `/static/` from
+   its CDN. No `vercel.json` is needed.
+3. Set `DATABASE_URL` (the **pooled** Neon string; each request may run on a
+   new function instance), `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`,
+   `DJANGO_SECURE_SSL_REDIRECT=True` and optionally `SHOW_DEMO_LOGINS=True`
+   and the `STRIPE_*` keys. Vercel's own `VERCEL_*` URLs are added to
+   `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` automatically; list a custom
+   domain in `DJANGO_ALLOWED_HOSTS` / `DJANGO_CSRF_TRUSTED_ORIGINS`.
 
-**Python host with sqlite** (e.g. PythonAnywhere): clone the repo, install
-`requirements.txt` into a virtualenv, point the host's WSGI config at
-`quickgigs_project.wsgi`, set the variables above (leave `DATABASE_URL` unset
-to use sqlite), then run `migrate`, `collectstatic` and `seed_demo`.
+**Container host + hosted Postgres**: deploy the `Dockerfile`. Static files
+are collected at build time and migrations run on start-up. Set the same
+variables plus `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS`.
 
 To create an admin user on a host without a shell, run `createsuperuser`
 locally with `DATABASE_URL` pointed at the production database.
