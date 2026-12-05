@@ -1,15 +1,31 @@
 [project]
 name = "quickgigs"
-version = "2.0.0"
+version = "2.2.0"
 description = "A modern Django freelance gig marketplace."
-requires-python = ">=3.11"
+requires-python = ">=3.12"
+# Same pins as requirements.txt (Docker and pip use that file; Vercel may read
+# this one). core/test_dependencies.py fails if the two lists drift apart.
+dependencies = [
+    "Django==5.1.4",
+    "django-environ==0.11.2",
+    "dj-database-url==2.3.0",
+    "psycopg[binary]==3.2.3",
+    "whitenoise==6.8.2",
+    "gunicorn==23.0.0",
+    "stripe==12.2.0",
+]
 
-# Runtime deps live in requirements.txt so pip-based environments and
-# Docker stay simple. This file is for tool configuration only.
+# This is an application, not an installable package: tools that read this
+# file should install the dependencies above and nothing else.
+[tool.uv]
+package = false
+
+[tool.setuptools]
+packages = []
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 extend-exclude = [
     "**/migrations/**",
     "staticfiles/**",
