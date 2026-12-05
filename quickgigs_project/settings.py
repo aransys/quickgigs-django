@@ -105,6 +105,11 @@ DATABASES = {
 if DATABASES["default"]["ENGINE"] != "django.db.backends.sqlite3":
     DATABASES["default"]["CONN_MAX_AGE"] = 600
     DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
+    # Transaction-mode poolers (e.g. Neon's "-pooler" hosts, PgBouncer) can
+    # route each transaction to a different server connection, which breaks
+    # server-side cursors.
+    if "-pooler" in DATABASES["default"].get("HOST", ""):
+        DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
 
 # ---------------------------------------------------------------------------
 # Passwords / auth

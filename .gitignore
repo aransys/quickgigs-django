@@ -66,3 +66,4 @@ Thumbs.db
 # Node (Tailwind build)
 node_modules/
 package-lock.json
+.neon
