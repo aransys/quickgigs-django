@@ -175,6 +175,13 @@ via the webhook (the success page is just a UX confirmation).
 
 ## Tests
 
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on
+every push and pull request: ruff, a missing-migration check, migrations and
+`seed_demo` on a fresh Postgres, the test suite, `collectstatic`, and a check
+that `static/css/app.css` matches the templates.
+
+Never edit a migration that has already been applied somewhere; add a new one.
+
 ```bash
 pytest               # all tests
 pytest gigs/         # one app
