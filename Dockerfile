@@ -42,6 +42,10 @@ COPY --chown=app:app . .
 
 USER app
 
+# Collect static files at build time so container start-up (and cold starts
+# on hosts that scale to zero) only has to run migrations.
+RUN DJANGO_SECRET_KEY=collectstatic-only python manage.py collectstatic --noinput
+
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

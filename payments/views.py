@@ -16,6 +16,7 @@ a featured gig by hitting the success URL directly.
 from __future__ import annotations
 
 import logging
+from decimal import ROUND_HALF_UP, Decimal
 
 import stripe
 from django.conf import settings
@@ -43,8 +44,14 @@ if settings.STRIPE_SECRET_KEY:
 # ---------------------------------------------------------------------------
 
 
+def _to_minor_units(amount) -> int:
+    """£9.99 → 999. Exact for Decimal and str input."""
+    return int((Decimal(str(amount)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
 @login_required
 def feature_gig_checkout(request, gig_id: int):
+    Gig.objects.expire_featured()
     gig = get_object_or_404(Gig, id=gig_id, employer=request.user)
 
     if not settings.PAYMENTS_ENABLED:
@@ -70,7 +77,7 @@ def feature_gig_checkout(request, gig_id: int):
                             "name": f"Feature gig: {gig.title}",
                             "description": "Top placement & featured badge for 30 days.",
                         },
-                        "unit_amount": int(settings.FEATURED_GIG_PRICE * 100),
+                        "unit_amount": _to_minor_units(settings.FEATURED_GIG_PRICE),
                     },
                     "quantity": 1,
                 },
@@ -102,7 +109,7 @@ def feature_gig_checkout(request, gig_id: int):
 
         return redirect(session.url, code=303)
 
-    except stripe.error.StripeError:
+    except stripe.StripeError:
         logger.exception("Stripe checkout creation failed for gig %s", gig.id)
         messages.error(
             request,
@@ -152,7 +159,7 @@ def stripe_webhook(request):
 
     try:
         event = stripe.Webhook.construct_event(payload, sig_header, webhook_secret)
-    except (ValueError, stripe.error.SignatureVerificationError):
+    except (ValueError, stripe.SignatureVerificationError):
         logger.warning("Invalid Stripe webhook signature")
         return HttpResponse(status=400)
 
@@ -188,13 +195,8 @@ def _handle_checkout_completed(event: dict) -> None:
             payment.stripe_payment_intent = payment_intent_id
             payment.save(update_fields=["status", "stripe_payment_intent", "updated_at"])
 
-            if (
-                payment.payment_type == Payment.Type.FEATURED_GIG
-                and payment.gig
-                and not payment.gig.is_featured
-            ):
-                payment.gig.is_featured = True
-                payment.gig.save(update_fields=["is_featured", "updated_at"])
+            if payment.payment_type == Payment.Type.FEATURED_GIG and payment.gig:
+                payment.gig.mark_featured()
 
         PaymentEvent.objects.create(
             payment=payment,

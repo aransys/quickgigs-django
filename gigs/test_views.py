@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from gigs.models import Application, Gig
 
@@ -56,8 +58,8 @@ class TestGigCreate:
         resp = client.get(reverse("gigs:gig_create"))
         assert resp.status_code == 302  # redirected to login
 
-    def test_creates_gig(self, client, user):
-        client.force_login(user)
+    def test_creates_gig(self, client, employer):
+        client.force_login(employer)
         resp = client.post(
             reverse("gigs:gig_create"),
             {
@@ -70,7 +72,18 @@ class TestGigCreate:
             },
         )
         assert resp.status_code == 302
-        assert Gig.objects.filter(title="New gig", employer=user).exists()
+        assert Gig.objects.filter(title="New gig", employer=employer).exists()
+
+    def test_freelancer_cannot_post(self, client, freelancer):
+        client.force_login(freelancer)
+        resp = client.get(reverse("gigs:gig_create"))
+        assert resp.status_code == 302
+        assert resp.url == reverse("gigs:gig_list")
+
+    def test_user_without_role_is_sent_to_choose_role(self, client, user):
+        client.force_login(user)
+        resp = client.get(reverse("gigs:gig_create"))
+        assert resp.url == reverse("accounts:choose_role")
 
 
 @pytest.mark.django_db
@@ -146,3 +159,70 @@ class TestApplicationDetail:
         client.force_login(application.gig.employer)
         resp = client.get(reverse("gigs:application_detail", kwargs={"pk": application.pk}))
         assert resp.status_code == 200
+
+
+@pytest.mark.django_db
+class TestRoleAndAvailabilityRules:
+    def test_employer_cannot_apply_to_others_gig(self, client, gig):
+        other = gig.employer.__class__.objects.create_user(username="eve", password="x")
+        other.userprofile.user_type = "employer"
+        other.userprofile.save()
+        client.force_login(other)
+        resp = client.post(
+            reverse("gigs:apply_to_gig", kwargs={"pk": gig.pk}),
+            {"cover_letter": "x" * 60},
+        )
+        assert resp.status_code == 302
+        assert not Application.objects.filter(applicant=other).exists()
+
+    def test_cannot_apply_after_deadline(self, client, gig, freelancer):
+        gig.deadline = timezone.localdate() - dt.timedelta(days=1)
+        gig.save()
+        client.force_login(freelancer)
+        client.post(
+            reverse("gigs:apply_to_gig", kwargs={"pk": gig.pk}),
+            {"cover_letter": "x" * 60},
+        )
+        assert not Application.objects.filter(gig=gig).exists()
+
+    def test_expired_gig_hidden_from_list(self, client, gig):
+        gig.deadline = timezone.localdate() - dt.timedelta(days=1)
+        gig.save()
+        resp = client.get(reverse("gigs:gig_list"))
+        assert gig.title.encode() not in resp.content
+
+    def test_employer_cannot_set_withdrawn(self, client, application):
+        client.force_login(application.gig.employer)
+        client.post(
+            reverse("gigs:update_application_status", kwargs={"pk": application.pk}),
+            {"status": Application.Status.WITHDRAWN, "employer_notes": ""},
+        )
+        application.refresh_from_db()
+        assert application.status == Application.Status.PENDING
+
+    def test_employer_cannot_change_withdrawn_application(self, client, application):
+        application.status = Application.Status.WITHDRAWN
+        application.save()
+        client.force_login(application.gig.employer)
+        client.post(
+            reverse("gigs:update_application_status", kwargs={"pk": application.pk}),
+            {"status": Application.Status.ACCEPTED, "employer_notes": ""},
+        )
+        application.refresh_from_db()
+        assert application.status == Application.Status.WITHDRAWN
+
+
+@pytest.mark.django_db
+class TestPagination:
+    def test_page_links_escape_search(self, client, employer):
+        for i in range(13):
+            Gig.objects.create(
+                title=f"R&D gig {i}",
+                description="d",
+                employer=employer,
+                budget=Decimal("10"),
+                location="Remote",
+                category=Gig.Category.OTHER,
+            )
+        resp = client.get(reverse("gigs:gig_list"), {"search": "R&D"})
+        assert b"search=R%26D" in resp.content

@@ -66,3 +66,34 @@ class TestApplicationModel:
                 applicant=freelancer,
                 cover_letter="y" * 60,
             )
+
+
+@pytest.mark.django_db
+class TestFeaturedExpiry:
+    def test_mark_featured_sets_30_days(self, gig):
+        gig.mark_featured()
+        assert gig.is_featured
+        remaining = gig.featured_until - timezone.now()
+        assert dt.timedelta(days=29, hours=23) < remaining <= dt.timedelta(days=30)
+
+    def test_mark_featured_extends_active_period(self, gig):
+        gig.mark_featured()
+        first_end = gig.featured_until
+        gig.mark_featured()
+        assert gig.featured_until - first_end == dt.timedelta(days=30)
+
+    def test_expire_featured_unfeatures_past_gigs(self, gig):
+        gig.is_featured = True
+        gig.featured_until = timezone.now() - dt.timedelta(minutes=1)
+        gig.save()
+        assert type(gig).objects.expire_featured() == 1
+        gig.refresh_from_db()
+        assert not gig.is_featured
+        assert gig.featured_until is None
+
+    def test_manual_featuring_without_end_date_is_kept(self, gig):
+        gig.is_featured = True
+        gig.save()
+        type(gig).objects.expire_featured()
+        gig.refresh_from_db()
+        assert gig.is_featured

@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: quickgigs
+          POSTGRES_USER: quickgigs
+          POSTGRES_PASSWORD: quickgigs
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U quickgigs"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+
+    env:
+      DJANGO_SECRET_KEY: ci-only-not-secret
+      DATABASE_URL: postgres://quickgigs:quickgigs@localhost:5432/quickgigs
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Every model change has a migration
+        run: python manage.py makemigrations --check --dry-run
+
+      # Builds a fresh Postgres database from the migration files, the same
+      # way a new deployment does, then loads the demo data on top.
+      - name: Migrate and seed a fresh Postgres database
+        run: |
+          python manage.py migrate --noinput
+          python manage.py seed_demo
+
+      - name: Tests
+        run: pytest
+
+      - name: Production static files build
+        run: python manage.py collectstatic --noinput
+        env:
+          DJANGO_DEBUG: "False"
+
+      - name: Compiled CSS is up to date
+        run: |
+          make css
+          git diff --exit-code static/css/app.css \
+            || (echo "static/css/app.css is stale: run 'make css' and commit it." && exit 1)

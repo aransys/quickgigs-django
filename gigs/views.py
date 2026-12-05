@@ -18,6 +18,9 @@ from django.views.generic import (
     UpdateView,
 )
 
+from accounts.models import UserProfile
+from accounts.permissions import RoleRequiredMixin, role_required
+
 from .forms import ApplicationForm, ApplicationStatusForm, GigForm
 from .models import Application, Gig
 
@@ -52,7 +55,8 @@ class GigListView(ListView):
     paginate_by = 12
 
     def get_queryset(self):
-        qs = Gig.objects.filter(is_active=True).select_related("employer")
+        Gig.objects.expire_featured()
+        qs = Gig.objects.open().select_related("employer")
 
         q = self.request.GET.get("search", "").strip()
         if q:
@@ -78,6 +82,7 @@ class GigDetailView(DetailView):
     context_object_name = "gig"
 
     def get_queryset(self):
+        Gig.objects.expire_featured()
         return Gig.objects.select_related("employer", "employer__userprofile")
 
     def get_context_data(self, **kwargs):
@@ -92,7 +97,8 @@ class GigDetailView(DetailView):
         return ctx
 
 
-class GigCreateView(LoginRequiredMixin, CreateView):
+class GigCreateView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
+    required_role = UserProfile.Role.EMPLOYER
     model = Gig
     form_class = GigForm
     template_name = "gigs/gig_form.html"
@@ -148,6 +154,7 @@ def toggle_gig_status(request, pk: int):
 
 
 @login_required
+@role_required(UserProfile.Role.FREELANCER)
 def apply_to_gig(request, pk: int):
     gig = get_object_or_404(Gig, pk=pk)
 
@@ -155,7 +162,7 @@ def apply_to_gig(request, pk: int):
         messages.error(request, "You can't apply to your own gig.")
         return redirect("gigs:gig_detail", pk=pk)
 
-    if not gig.is_active:
+    if not gig.is_available:
         messages.error(request, "This gig is no longer accepting applications.")
         return redirect("gigs:gig_detail", pk=pk)
 
@@ -255,6 +262,9 @@ def update_application_status(request, pk: int):
         return HttpResponseForbidden(
             "You can only manage applications for your own gigs.",
         )
+    if application.status == Application.Status.WITHDRAWN:
+        messages.error(request, "This application was withdrawn by the freelancer.")
+        return redirect("gigs:gig_applications", pk=application.gig.pk)
 
     if request.method == "POST":
         form = ApplicationStatusForm(request.POST, instance=application)

@@ -12,6 +12,7 @@ hardcoded hostnames or platform-specific branches.
 from __future__ import annotations
 
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 import environ
@@ -27,7 +28,6 @@ env = environ.Env(
     DJANGO_ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1"]),
     DJANGO_CSRF_TRUSTED_ORIGINS=(list, []),
     DJANGO_SECURE_SSL_REDIRECT=(bool, False),
-    FEATURED_GIG_PRICE=(float, 9.99),
 )
 
 # Read .env if present; in containers env vars are already in the process.
@@ -105,6 +105,11 @@ DATABASES = {
 if DATABASES["default"]["ENGINE"] != "django.db.backends.sqlite3":
     DATABASES["default"]["CONN_MAX_AGE"] = 600
     DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
+    # Transaction-mode poolers (e.g. Neon's "-pooler" hosts, PgBouncer) can
+    # route each transaction to a different server connection, which breaks
+    # server-side cursors.
+    if "-pooler" in DATABASES["default"].get("HOST", ""):
+        DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
 
 # ---------------------------------------------------------------------------
 # Passwords / auth
@@ -134,15 +139,12 @@ USE_I18N = True
 USE_TZ = True
 
 # ---------------------------------------------------------------------------
-# Static / media
+# Static files
 # ---------------------------------------------------------------------------
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
-
-MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
 
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
@@ -188,9 +190,13 @@ if not DEBUG:
 STRIPE_PUBLISHABLE_KEY = env("STRIPE_PUBLISHABLE_KEY", default="")
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
-FEATURED_GIG_PRICE = env("FEATURED_GIG_PRICE")
+# Decimal, not float: float("19.99") * 100 truncates to 1998 pence.
+FEATURED_GIG_PRICE = Decimal(env.str("FEATURED_GIG_PRICE", default="9.99"))
 STRIPE_CURRENCY = "gbp"
 PAYMENTS_ENABLED = bool(STRIPE_SECRET_KEY and STRIPE_PUBLISHABLE_KEY)
+
+# Show demo credentials (from `manage.py seed_demo`) on the login page.
+SHOW_DEMO_LOGINS = env.bool("SHOW_DEMO_LOGINS", default=False)
 
 # ---------------------------------------------------------------------------
 # Logging
@@ -229,3 +235,8 @@ if "test" in sys.argv or "pytest" in sys.modules:
         "NAME": ":memory:",
     }
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+    # No collectstatic in tests: skip the manifest and don't scan STATIC_ROOT.
+    STORAGES["staticfiles"] = {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    }
+    WHITENOISE_AUTOREFRESH = True

@@ -65,7 +65,7 @@ class TestStripeWebhook:
 
     @patch("stripe.Webhook.construct_event")
     def test_invalid_signature_returns_400(self, mock_construct, client, settings):
-        from stripe.error import SignatureVerificationError
+        from stripe import SignatureVerificationError
 
         settings.STRIPE_WEBHOOK_SECRET = "whsec_test"
         mock_construct.side_effect = SignatureVerificationError("bad", "sig")
@@ -106,6 +106,7 @@ class TestStripeWebhook:
         assert payment.status == Payment.Status.COMPLETED
         assert payment.stripe_payment_intent == "pi_xyz"
         assert gig.is_featured is True
+        assert gig.featured_until is not None
         assert PaymentEvent.objects.filter(stripe_event_id="evt_test_1").count() == 1
 
     @patch("stripe.Webhook.construct_event")
@@ -137,3 +138,14 @@ class TestStripeWebhook:
         )
         assert resp.status_code == 200
         assert json.loads(resp.content)["status"] == "duplicate"
+
+
+class TestMinorUnits:
+    @pytest.mark.parametrize(
+        "amount, pence",
+        [(Decimal("9.99"), 999), (Decimal("19.99"), 1999), (Decimal("4.35"), 435), ("0.29", 29)],
+    )
+    def test_exact_conversion(self, amount, pence):
+        from payments.views import _to_minor_units
+
+        assert _to_minor_units(amount) == pence

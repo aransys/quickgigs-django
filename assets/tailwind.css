@@ -1,0 +1,18 @@
+/* Tailwind input. Compiled to static/css/app.css by `make css`. */
+
+/* Inter (variable, Latin subset), self-hosted. SIL Open Font License 1.1. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2");
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+[x-cloak] {
+  display: none !important;
+}
