@@ -12,6 +12,7 @@ hardcoded hostnames or platform-specific branches.
 from __future__ import annotations
 
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 import environ
@@ -27,7 +28,6 @@ env = environ.Env(
     DJANGO_ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1"]),
     DJANGO_CSRF_TRUSTED_ORIGINS=(list, []),
     DJANGO_SECURE_SSL_REDIRECT=(bool, False),
-    FEATURED_GIG_PRICE=(float, 9.99),
 )
 
 # Read .env if present; in containers env vars are already in the process.
@@ -188,7 +188,8 @@ if not DEBUG:
 STRIPE_PUBLISHABLE_KEY = env("STRIPE_PUBLISHABLE_KEY", default="")
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
-FEATURED_GIG_PRICE = env("FEATURED_GIG_PRICE")
+# Decimal, not float: float("19.99") * 100 truncates to 1998 pence.
+FEATURED_GIG_PRICE = Decimal(env.str("FEATURED_GIG_PRICE", default="9.99"))
 STRIPE_CURRENCY = "gbp"
 PAYMENTS_ENABLED = bool(STRIPE_SECRET_KEY and STRIPE_PUBLISHABLE_KEY)
 

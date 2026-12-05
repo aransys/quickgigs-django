@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -9,6 +10,28 @@ from django.core.validators import MinValueValidator
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
+
+FEATURED_DURATION = timedelta(days=30)
+
+
+class GigQuerySet(models.QuerySet):
+    def open(self):
+        """Active gigs whose deadline (if any) hasn't passed."""
+        today = timezone.localdate()
+        return self.filter(is_active=True).filter(
+            models.Q(deadline__isnull=True) | models.Q(deadline__gte=today)
+        )
+
+    def expire_featured(self) -> int:
+        """Un-feature gigs whose paid featured period has ended.
+
+        Called lazily from the views that show featured gigs, so no scheduler
+        is needed. Gigs featured manually in the admin (no ``featured_until``)
+        stay featured until someone un-ticks them.
+        """
+        return self.filter(is_featured=True, featured_until__lte=timezone.now()).update(
+            is_featured=False, featured_until=None
+        )
 
 
 class Gig(models.Model):
@@ -51,6 +74,8 @@ class Gig(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    objects = GigQuerySet.as_manager()
+
     class Meta:
         ordering = ["-is_featured", "-created_at"]
         indexes = [
@@ -69,18 +94,26 @@ class Gig(models.Model):
     def is_available(self) -> bool:
         if not self.is_active:
             return False
-        return not (self.deadline and self.deadline < timezone.now().date())
+        return not (self.deadline and self.deadline < timezone.localdate())
 
     @property
     def is_overdue(self) -> bool:
-        return bool(self.is_active and self.deadline and self.deadline < timezone.now().date())
+        return bool(self.is_active and self.deadline and self.deadline < timezone.localdate())
 
     @property
     def days_remaining(self) -> int | None:
         if not self.deadline:
             return None
-        delta = self.deadline - timezone.now().date()
+        delta = self.deadline - timezone.localdate()
         return max(0, delta.days)
+
+    def mark_featured(self) -> None:
+        """Feature (or extend featuring of) this gig for ``FEATURED_DURATION``."""
+        now = timezone.now()
+        start = self.featured_until if self.featured_until and self.featured_until > now else now
+        self.is_featured = True
+        self.featured_until = start + FEATURED_DURATION
+        self.save(update_fields=["is_featured", "featured_until", "updated_at"])
 
 
 class Application(models.Model):

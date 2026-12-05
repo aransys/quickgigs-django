@@ -62,14 +62,14 @@
     {% if is_paginated %}
       <nav class="mt-12 flex items-center justify-center gap-2" aria-label="Pagination">
         {% if page_obj.has_previous %}
-          <a href="?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if current_category %}&category={{ current_category }}{% endif %}"
+          <a href="{% querystring page=page_obj.previous_page_number %}"
              class="rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm font-medium text-ink-700 hover:bg-ink-50">
             ← Previous
           </a>
         {% endif %}
         <span class="px-4 text-sm text-ink-500">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
         {% if page_obj.has_next %}
-          <a href="?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if current_category %}&category={{ current_category }}{% endif %}"
+          <a href="{% querystring page=page_obj.next_page_number %}"
              class="rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm font-medium text-ink-700 hover:bg-ink-50">
             Next →
           </a>

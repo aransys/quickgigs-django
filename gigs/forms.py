@@ -122,3 +122,12 @@ class ApplicationStatusForm(forms.ModelForm):
                 }
             ),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Withdrawing is the freelancer's action, never the employer's.
+        self.fields["status"].choices = [
+            choice
+            for choice in self.fields["status"].choices
+            if choice[0] != Application.Status.WITHDRAWN
+        ]
