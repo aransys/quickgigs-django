@@ -4,6 +4,9 @@ A modern freelance gig marketplace built with Django 5. Employers post
 short-term projects, freelancers apply with cover letters, and featured
 listings are upgraded via Stripe Checkout.
 
+**Live demo:** https://quickgigs-django-one.vercel.app. Sign in as
+`demo_employer` or `demo_freelancer` with password `quickgigs-demo`.
+
 ```
         ┌──────────┐  post gigs        ┌──────────────┐
         │ Employer │ ───────────────▶  │              │

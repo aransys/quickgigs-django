@@ -67,3 +67,5 @@ Thumbs.db
 node_modules/
 package-lock.json
 .neon
+# Vercel CLI (`vercel link`)
+.vercel
